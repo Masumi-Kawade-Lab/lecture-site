@@ -1,0 +1,133 @@
+"""授業サイトの生成。 python build.py で _site/ に出力する。
+本文は pages/、見た目は assets/ を直す。授業一覧の表は公開中のスプレッドシートから毎回読み取る。
+表の中の Zoom や Box のリンクを履歴に残さないため、_site/ はリポジトリに入れない。"""
+import concurrent.futures as cf, html, re, shutil, sys, urllib.parse as up, urllib.request as ur
+from pathlib import Path
+import site; sys.path.append(site.getusersitepackages())
+from lxml import html as LH
+
+ROOT = Path(__file__).parent
+OUT = ROOT / '_site'
+SITES = 'https://sites.google.com/view/kawadem-lec-slides/'
+# ページ名 → 今の Google サイトでの場所（まだ作っていないページはそちらへつなぐ）
+PAGES = {'index': 'home', 'pubecon': 'pubecon', 'pubecon-supple': 'pubecon/pe-supple',
+         'pubecon-reading': 'pubecon/PE-RList', 'pubfin': 'pubfin', 'pubfin-supple': 'pubfin/pb-supple',
+         'pubfin-reading': 'pubfin/PF-RList', 'archive': '過去教材', 'emtrcs-u': '過去教材/emtrcs-u',
+         'emtrcs-g': '過去教材/emtrcs-g', 'macro-u': '過去教材/macro-u', 'macro-g': '過去教材/macro-g'}
+NAV = [('index', 'ホーム'), ('pubecon', '公共経済学'), ('pubfin', '財政学')]
+# 何か所にも出てくるリンク
+LINKS = {'chat': 'https://notebooklm.google.com/notebook/43036289-36c2-4215-bd42-8313bdabc191',
+         'contactform': 'https://docs.google.com/forms/d/e/1FAIpQLSdirEd8SGTVFuTKWXw6n0EUPRBa2rAl4_SLUKEdxOMsq685oA/viewform'}
+esc = lambda s: html.escape(s or '', quote=True)
+
+def fetch(url):
+    for i in range(3):
+        try:
+            with ur.urlopen(ur.Request(url, headers={'User-Agent': 'Mozilla/5.0'}), timeout=40) as r:
+                return r.read().decode('utf-8')
+        except OSError:
+            if i == 2: raise
+
+def href(key):
+    if key in LINKS: return LINKS[key]
+    if key not in PAGES: raise KeyError(f'知らないリンク名: {key}')
+    return f'{key}.html' if (ROOT / 'pages' / f'{key}.html').exists() else SITES + up.quote(PAGES[key])
+
+def clean(u):
+    p = up.urlparse(u)
+    return up.parse_qs(p.query)['q'][0] if p.netloc.endswith('google.com') and p.path == '/url' else u
+
+def text(td): return re.sub(r'[\s\u200b]+', ' ', ''.join(td.itertext())).strip(' \u200b')
+
+def sheet(doc):
+    """最初のシートを授業一覧の表にする。列は見出しの文字で見分ける。"""
+    src = fetch(f'https://docs.google.com/spreadsheets/d/{doc}/htmlembed')
+    m = re.search(r'items\.push\(\{name: "(?:[^"\\]|\\.)*", pageUrl: "((?:[^"\\]|\\.)*)"', src)
+    if not m: raise ValueError(f'シートが読めない: {doc}')
+    url = re.sub(r'\\x(..)', lambda x: chr(int(x[1], 16)), m[1]).replace('\\/', '/')
+    rows = []
+    for tr in LH.fromstring(fetch(url)).xpath('//table[contains(@class,"waffle")]/tbody/tr'):
+        r = []
+        for td in tr.xpath('./td'):
+            a = td.xpath('.//a/@href')
+            r.append((text(td), clean(a[0]) if a else None))
+            r += [None] * (int(td.get('colspan') or 1) - 1)      # 結合されたセルの続き
+        rows.append(r)
+    head = [re.sub(r'\s', '', c[0]) if c else '配信続き' for c in rows[0]]
+    if head[0] != '回数' or '内容' not in head: raise ValueError(f'表の見出しが変わった: {head}')
+    days = [i for i, h in enumerate(head) if h.endswith('曜') or h.startswith('日')]
+    live = [i for i, h in enumerate(head) if h.startswith('配信')]
+    known = {'回数', '準備', '解説動画', '配布', '内容', '参考', '数理', '関連', '補助', '配信続き', '配信'} | {head[i] for i in days}
+    if set(head) - known: raise ValueError(f'知らない列がある: {set(head) - known}')
+    def show(c, label=None):
+        if not c or c[0] in ('', '―'): return ''
+        t = label or c[0]
+        if c[1]: return f'<a href="{esc(c[1])}">{esc(t)}</a>'
+        return f'<span class="off">{esc(c[0])}</span>'
+    out = []
+    for r in rows[1:]:
+        r += [None] * (len(head) - len(r))
+        g = lambda h: r[head.index(h)] if h in head else None
+        if not any(c and c[0] for c in r): continue
+        num, st = g('回数')[0], (g('準備') or ('',))[0]
+        n = f'第{num}回' if num else '続き'
+        mark = f'<span class="st">{esc(st)}</span>' if st not in ('', '了') else ''
+        iso, ds = [], []
+        for i in days:
+            if not r[i] or not r[i][0]: continue
+            m = re.fullmatch(r'(\d\d)/(\d\d)/(\d\d)', r[i][0])
+            lab = head[i][0] if head[i].endswith('曜') else ''
+            if m:
+                iso.append(f'20{m[1]}-{m[2]}-{m[3]}')
+                ds.append(f'<span title="20{m[1]}年">{lab} {int(m[2])}/{int(m[3])}</span>')
+            else: ds.append(esc(r[i][0].strip('【】')))
+        pdf = g('配布')
+        lv = []
+        for i, lab in zip(live, '火金' if len(live) > 1 else ['']):
+            c = r[i]
+            if c and c[0]: lv.append(show(c) if c[1] else f'<span class="off">{lab} {esc(c[0])}</span>')
+        ex = ''.join(show(g(h), h) for h in ('参考', '数理', '関連', '補助'))
+        out.append(f'<tr{" data-dates=" + chr(34) + ",".join(iso) + chr(34) if iso else ""}>'
+                   f'<td class="n">{n}{mark}</td><td class="t">{esc(g("内容")[0])}</td><td class="d">{"　".join(ds)}</td>'
+                   f'<td class="v l">{show(g("解説動画"))}{show(pdf, "PDF")}</td>'
+                   + (f'<td class="p l" data-h="配信">{"".join(lv)}</td>' if lv else '<td class="p l"></td>')
+                   + (f'<td class="l" data-h="補足">{ex}</td></tr>' if ex else '<td class="l"></td></tr>'))
+    return ('<table class="lec"><thead><tr><th>回</th><th>内容</th><th>日程</th><th>解説動画・配布</th><th>配信</th><th>補足</th></tr></thead>\n<tbody>'
+            + '\n'.join(out) + f'</tbody></table>\n<p class="note"><a href="https://docs.google.com/spreadsheets/d/{doc}/">元のスプレッドシートを開く</a></p>')
+
+KIND = [('youtu', '動画'), ('forms.gle', 'フォーム'), ('notebooklm', 'チャット'), ('drive.google', '資料'), ('note.com', '記事')]
+def externals(m):
+    tag, u = m[0], m[1]
+    return tag if not u.startswith('http') else tag[:-1] + ' target="_blank" rel="noopener">'
+
+def kinds(m):
+    k = next((v for s, v in KIND if s in m[2]), '')
+    return m[0] + (f'<span class="k">{k}</span>' if k else '')
+
+def main():
+    src = {p.stem: p.read_text('utf-8') for p in sorted((ROOT / 'pages').glob('*.html'))}
+    ids = sorted({i for t in src.values() for i in re.findall(r'\{\{sheet:([\w-]+)\}\}', t)})
+    with cf.ThreadPoolExecutor(4) as ex: tables = dict(zip(ids, ex.map(sheet, ids)))
+    shutil.rmtree(OUT, ignore_errors=True); (OUT / 'assets').mkdir(parents=True)
+    for f in (ROOT / 'assets').iterdir(): shutil.copy(f, OUT / 'assets')
+    (OUT / '.nojekyll').touch()
+    for key, t in src.items():
+        meta, body = t.split('\n', 1)
+        title, nav = re.fullmatch(r'<!-- title: (.*) \| nav: (.*) -->', meta).groups()
+        body = re.sub(r'\{\{sheet:([\w-]+)\}\}', lambda m: tables[m[1]], body)
+        body = re.sub(r'\{\{([\w-]+)\}\}', lambda m: esc(href(m[1])), body)
+        body = re.sub(r'(<li><a href="([^"]*)">[^<]*</a>)(?=<small>|</li>)', lambda m: kinds([m[0], m[1], m[2]]), body) if 'class="res"' in body else body
+        menu = ''.join(f'<a href="{href(k)}"{" aria-current=page" if k == nav else ""}>{n}</a>' for k, n in NAV)
+        name = '川出真清 学修教材サイト'
+        page = f'''<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{esc(title if key == "index" else f"{title}｜{name}")}</title><link rel="stylesheet" href="assets/style.css"></head>
+<body><a class="skip" href="#main">本文へ</a>
+<header class="site"><div class="wrap"><a class="name" href="{href("index")}">{name}</a><nav aria-label="サイト内">{menu}</nav></div></header>
+<main id="main">{body}</main>
+<footer><div class="wrap"><a href="https://creativecommons.org/licenses/by-nc/4.0/deed.ja"><img src="assets/cc-by-nc.png" alt="クリエイティブ・コモンズ・ライセンス" width="88" height="31"></a>この作品は<a href="http://creativecommons.org/licenses/by-nc/4.0/deed.ja">クリエイティブ・コモンズ 表示 - 非営利 4.0 国際 ライセンス</a>の下に提供されています。</div></footer>
+<script src="assets/site.js"></script></body></html>'''
+        (OUT / f'{key}.html').write_text(re.sub(r'<a href="([^"]*)">', externals, page), 'utf-8')
+    print(len(src), 'ページを', OUT, 'に出力')
+
+if __name__ == '__main__': main()
