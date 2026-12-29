@@ -14,6 +14,7 @@ PAGES = {'index': 'home', 'pubecon': 'pubecon', 'pubecon-supple': 'pubecon/pe-su
          'pubecon-reading': 'pubecon/PE-RList', 'pubfin': 'pubfin', 'pubfin-supple': 'pubfin/pb-supple',
          'pubfin-reading': 'pubfin/PF-RList', 'archive': '過去教材', 'emtrcs-u': '過去教材/emtrcs-u',
          'emtrcs-g': '過去教材/emtrcs-g', 'macro-u': '過去教材/macro-u', 'macro-g': '過去教材/macro-g'}
+NOINDEX = True   # 新年度の切り替えまでは検索結果に出さない。切り替え時に False にする
 NAV = [('index', 'ホーム'), ('pubecon', '公共経済学'), ('pubfin', '財政学')]
 # 何か所にも出てくるリンク
 LINKS = {'chat': 'https://notebooklm.google.com/notebook/43036289-36c2-4215-bd42-8313bdabc191',
@@ -90,10 +91,22 @@ def sheet(doc):
         out.append(f'<tr{" data-dates=" + chr(34) + ",".join(iso) + chr(34) if iso else ""}>'
                    f'<td class="n">{n}{mark}</td><td class="t">{esc(g("内容")[0])}</td><td class="d">{"　".join(ds)}</td>'
                    f'<td class="v l">{show(g("解説動画"))}{show(pdf, "PDF")}</td>'
-                   + (f'<td class="p l" data-h="配信">{"".join(lv)}</td>' if lv else '<td class="p l"></td>')
+                   + (f'<td class="p l" data-h="配信">{"".join(lv)}</td>' if lv else '<td class="p l"></td>' if live else '')
                    + (f'<td class="l" data-h="補足">{ex}</td></tr>' if ex else '<td class="l"></td></tr>'))
-    return ('<table class="lec"><thead><tr><th>回</th><th>内容</th><th>日程</th><th>解説動画・配布</th><th>配信</th><th>補足</th></tr></thead>\n<tbody>'
+    return ('<table class="lec"><thead><tr><th>回</th><th>内容</th><th>日程</th><th>解説動画・配布</th>' + ('<th>配信</th>' if live else '') + '<th>補足</th></tr></thead>\n<tbody>'
             + '\n'.join(out) + f'</tbody></table>\n<p class="note"><a href="https://docs.google.com/spreadsheets/d/{doc}/">元のスプレッドシートを開く</a></p>')
+
+def folder(fid):
+    """公開中の Drive フォルダを、ファイル一覧の表にする。"""
+    rows = []
+    for x in LH.fromstring(fetch(f'https://drive.google.com/embeddedfolderview?id={fid}#list')).xpath('//div[starts-with(@id,"entry-")]'):
+        name, date = (x.xpath(f'string(.//*[@class="flip-entry-{c}"])').strip() for c in ('title', 'last-modified'))
+        m = re.fullmatch(r'(\d+)/(\d+)/(\d\d)', date)
+        if m: date = f'20{m[3]}/{int(m[1]):02}/{int(m[2]):02}'
+        rows.append(f'<tr><td><a href="{esc(x.xpath(".//a/@href")[0])}">{esc(name)}</a></td><td>{esc(date)}</td></tr>')
+    if not rows: raise ValueError(f'フォルダが読めない: {fid}')
+    return ('<table class="files"><thead><tr><th>タイトル</th><th>最終更新</th></tr></thead>\n<tbody>' + '\n'.join(rows)
+            + f'</tbody></table>\n<p class="note"><a href="https://drive.google.com/drive/folders/{fid}">フォルダを開く</a></p>')
 
 KIND = [('youtu', '動画'), ('forms.gle', 'フォーム'), ('notebooklm', 'チャット'), ('drive.google', '資料'), ('note.com', '記事')]
 def externals(m):
@@ -106,21 +119,21 @@ def kinds(m):
 
 def main():
     src = {p.stem: p.read_text('utf-8') for p in sorted((ROOT / 'pages').glob('*.html'))}
-    ids = sorted({i for t in src.values() for i in re.findall(r'\{\{sheet:([\w-]+)\}\}', t)})
-    with cf.ThreadPoolExecutor(4) as ex: tables = dict(zip(ids, ex.map(sheet, ids)))
+    ids = sorted({i for t in src.values() for i in re.findall(r'\{\{(sheet|folder):([\w-]+)\}\}', t)})
+    with cf.ThreadPoolExecutor(4) as ex: tables = dict(zip(ids, ex.map(lambda i: {'sheet': sheet, 'folder': folder}[i[0]](i[1]), ids)))
     shutil.rmtree(OUT, ignore_errors=True); (OUT / 'assets').mkdir(parents=True)
     for f in (ROOT / 'assets').iterdir(): shutil.copy(f, OUT / 'assets')
     (OUT / '.nojekyll').touch()
     for key, t in src.items():
         meta, body = t.split('\n', 1)
         title, nav = re.fullmatch(r'<!-- title: (.*) \| nav: (.*) -->', meta).groups()
-        body = re.sub(r'\{\{sheet:([\w-]+)\}\}', lambda m: tables[m[1]], body)
+        body = re.sub(r'\{\{(sheet|folder):([\w-]+)\}\}', lambda m: tables[m[1], m[2]], body)
         body = re.sub(r'\{\{([\w-]+)\}\}', lambda m: esc(href(m[1])), body)
         body = re.sub(r'(<li><a href="([^"]*)">[^<]*</a>)(?=<small>|</li>)', lambda m: kinds([m[0], m[1], m[2]]), body) if 'class="res"' in body else body
         menu = ''.join(f'<a href="{href(k)}"{" aria-current=page" if k == nav else ""}>{n}</a>' for k, n in NAV)
         name = '川出真清 学修教材サイト'
         page = f'''<!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{'<meta name="robots" content="noindex">' if NOINDEX else ""}
 <title>{esc(title if key == "index" else f"{title}｜{name}")}</title><link rel="stylesheet" href="assets/style.css"></head>
 <body><a class="skip" href="#main">本文へ</a>
 <header class="site"><div class="wrap"><a class="name" href="{href("index")}">{name}</a><nav aria-label="サイト内">{menu}</nav></div></header>
