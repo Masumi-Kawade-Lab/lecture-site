@@ -1,6 +1,6 @@
 # 授業サイト
 
-Google サイトに埋め込む授業ページの元です。
+授業ページ（https://masumi-kawade-lab.github.io/lecture-site/ ）の元です。編集はこのリポジトリだけで行います。作業の前に pull し、終わったら commit と push をします。
 
 - `pages/` 各ページの本文、`assets/` 見た目と動き
 - `python build.py` で `_site/` に出力（授業一覧の表は公開中のスプレッドシートから読み取る）

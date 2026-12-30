@@ -19,6 +19,8 @@ NAV = [('index', 'ホーム'), ('pubecon', '公共経済学'), ('pubfin', '財�
 # 何か所にも出てくるリンク
 LINKS = {'chat': 'https://notebooklm.google.com/notebook/43036289-36c2-4215-bd42-8313bdabc191',
          'contactform': 'https://docs.google.com/forms/d/e/1FAIpQLSdirEd8SGTVFuTKWXw6n0EUPRBa2rAl4_SLUKEdxOMsq685oA/viewform'}
+# 音声付きスライドがある講義：(授業一覧のシート, 解説動画の欄の文字) → スライドの場所
+SLIDES = {}   # 例: ('シートのID', '第０８講'): 'https://masumi-kawade-lab.github.io/lecture-pubecon/a08/'（スライドを公開してから足す）
 esc = lambda s: html.escape(s or '', quote=True)
 
 def fetch(url):
@@ -83,6 +85,7 @@ def sheet(doc):
                 ds.append(f'<span title="20{m[1]}年">{lab} {int(m[2])}/{int(m[3])}</span>')
             else: ds.append(esc(r[i][0].strip('【】')))
         pdf = g('配布')
+        sl = SLIDES.get((doc, (g('解説動画') or ('',))[0]))
         lv = []
         for i, lab in zip(live, '火金' if len(live) > 1 else ['']):
             c = r[i]
@@ -90,7 +93,7 @@ def sheet(doc):
         ex = ''.join(show(g(h), h) for h in ('参考', '数理', '関連', '補助'))
         out.append(f'<tr{" data-dates=" + chr(34) + ",".join(iso) + chr(34) if iso else ""}>'
                    f'<td class="n">{n}{mark}</td><td class="t">{esc(g("内容")[0])}</td><td class="d">{"　".join(ds)}</td>'
-                   f'<td class="v l">{show(g("解説動画"))}{show(pdf, "PDF")}</td>'
+                   f'<td class="v l">{show(g("解説動画"))}{show(("スライド", sl)) if sl else ""}{show(pdf, "PDF")}</td>'
                    + (f'<td class="p l" data-h="配信">{"".join(lv)}</td>' if lv else '<td class="p l"></td>' if live else '')
                    + (f'<td class="l" data-h="補足">{ex}</td></tr>' if ex else '<td class="l"></td></tr>'))
     return ('<table class="lec"><thead><tr><th>回</th><th>内容</th><th>日程</th><th>解説動画・配布</th>' + ('<th>配信</th>' if live else '') + '<th>補足</th></tr></thead>\n<tbody>'
