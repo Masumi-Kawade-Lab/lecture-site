@@ -3,24 +3,6 @@ var H=document.documentElement;H.classList.add('js');
 // Google サイトの中では上のメニューが二重になるので隠す
 var up=[].slice.call(location.ancestorOrigins||[]).join(' ')||document.referrer;
 if(window.top!==window.self&&/google/.test(up))H.classList.add('embedded');
-// 文節での折り返しに対応していないブラウザー（Safari など）では、かなの後ろで漢字・カタカナ・英数字に変わる所を切れ目にする
-if(!(window.CSS&&CSS.supports&&CSS.supports('word-break','auto-phrase'))){
-  H.classList.add('phrase');
-  var root=document.getElementById('main'),it=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[],nd;
-  while(nd=it.nextNode())if(nd.data.trim()&&!nd.parentNode.closest('script,style,button'))nodes.push(nd);
-  var prev='';
-  nodes.forEach(function(n){
-    var s=n.data,cut=[],p=prev;
-    for(var i=0;i<s.length;i++){
-      var a=(i?s[i-1]:p.slice(-1)),b=(i>1?s[i-2]:(p+s.slice(0,i)).slice(-2,-1)),c=s[i];
-      var yes=/[ぁ-ん]/.test(a)&&/[一-龠々ァ-ヶA-Za-zＡ-Ｚ0-9０-９「『（]/.test(c);
-      if(yes&&/[おご]/.test(a))yes=false;             // お知らせ、ご連絡
-      if(yes&&/[りいしきけえちみれせ]/.test(a)&&/[一-龠々]/.test(b)&&/[一-龠々]/.test(c))yes=false; // 取り扱い、繰り返し
-      if(/[・：／]/.test(a)&&/[一-龠々ぁ-んァ-ヶA-Za-z]/.test(c))yes=true;
-      if(yes)cut.push(i)}
-    prev=(p+s).slice(-2);
-    for(var k=cut.length-1;k>=0;k--){var t=cut[k]?n.splitText(cut[k]):n;t.parentNode.insertBefore(document.createElement('wbr'),t)}});
-}
 // 今日以降で最も近い回を示す
 var now=new Date();now=new Date(now.getFullYear(),now.getMonth(),now.getDate());
 var best=null;

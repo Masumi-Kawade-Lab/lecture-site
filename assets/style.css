@@ -19,9 +19,8 @@ h1{font-size:2rem;line-height:1.35;margin:32px 0 8px;color:var(--accent)}
 h2{font-size:1.4rem;line-height:1.45;margin:56px 0 12px;padding-top:12px;border-top:2px solid var(--text)}
 h3{font-size:1.1rem;line-height:1.5;margin:28px 0 6px}
 p{margin:0 0 12px}
-/* 語の途中で折り返さず、文節で折り返す（対応していない Safari などでは site.js が切れ目を入れる） */
-p,li,dd,dt,td,h1,h2,h3,h4,summary{word-break:auto-phrase}
-.phrase :is(p,li,dd,dt,td,h1,h2,h3,h4,summary){word-break:keep-all;overflow-wrap:anywhere}
+/* 文章は行末まで埋めて折り返す（文節で折ると行末に空きができ、文中の改行に見える）。表と見出しだけは語の途中で切らない */
+td,h1,h2,h3,h4,summary{word-break:auto-phrase}
 .nb{white-space:nowrap}
 .lead{font-size:1.1rem;margin-bottom:20px}
 .note{color:var(--sub);font-size:.93rem}
