@@ -1,7 +1,7 @@
 """授業サイトの生成。 python build.py で _site/ に出力する。
 本文は pages/、見た目は assets/ を直す。授業一覧の表は公開中のスプレッドシートから毎回読み取る。
 表の中の Zoom や Box のリンクを履歴に残さないため、_site/ はリポジトリに入れない。"""
-import concurrent.futures as cf, html, re, shutil, sys, urllib.parse as up, urllib.request as ur
+import concurrent.futures as cf, hashlib, html, re, shutil, sys, urllib.parse as up, urllib.request as ur
 from pathlib import Path
 import site; sys.path.append(site.getusersitepackages())
 from lxml import html as LH
@@ -144,6 +144,8 @@ def main():
     shutil.rmtree(OUT, ignore_errors=True); (OUT / 'assets').mkdir(parents=True)
     for f in (ROOT / 'assets').iterdir(): shutil.copy(f, OUT / 'assets')
     (OUT / '.nojekyll').touch()
+    # 直したときに、ブラウザーに残った古い見た目と新しい本文が混ざらないように番号を付ける
+    ver = {n: hashlib.sha256((ROOT / 'assets' / n).read_bytes().replace(b'\r\n', b'\n')).hexdigest()[:8] for n in ('style.css', 'site.js')}
     for key, t in src.items():
         meta, body = t.split('\n', 1)
         title, nav = re.fullmatch(r'<!-- title: (.*) \| nav: (.*) -->', meta).groups()
@@ -154,12 +156,12 @@ def main():
         name = '川出真清 学修教材サイト'
         page = f'''<!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{'<meta name="robots" content="noindex">' if NOINDEX else ""}
-<title>{esc(title if key == "index" else f"{title}｜{name}")}</title><link rel="stylesheet" href="assets/style.css"></head>
+<title>{esc(title if key == "index" else f"{title}｜{name}")}</title><link rel="stylesheet" href="assets/style.css?{ver["style.css"]}"></head>
 <body><a class="skip" href="#main">本文へ</a>
 <header class="site"><div class="wrap"><a class="name" href="{href("index")}">{name}</a><nav aria-label="サイト内">{menu}</nav></div></header>
 <main id="main">{body}</main>
 <footer><div class="wrap"><a href="https://creativecommons.org/licenses/by-nc/4.0/deed.ja"><img src="assets/cc-by-nc.png" alt="クリエイティブ・コモンズ・ライセンス" width="88" height="31"></a>この作品は<a href="http://creativecommons.org/licenses/by-nc/4.0/deed.ja">クリエイティブ・コモンズ 表示 - 非営利 4.0 国際 ライセンス</a>の下に提供されています。</div></footer>
-<script src="assets/site.js"></script></body></html>'''
+<script src="assets/site.js?{ver["site.js"]}"></script></body></html>'''
         (OUT / f'{key}.html').write_text(re.sub(r'<a href="([^"]*)">', externals, page), 'utf-8')
     for k, to in MOVED.items():
         (OUT / f'{k}.html').write_text(f'<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>移動しました</title><meta http-equiv="refresh" content="1;url={to}">'
