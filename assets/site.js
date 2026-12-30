@@ -29,6 +29,9 @@ if(tabs.length){
     b.addEventListener('click',function(){show(ids[i])});
     b.addEventListener('keydown',function(e){var k={ArrowRight:1,ArrowLeft:-1}[e.key];if(k)show(ids[(i+k+ids.length)%ids.length],true)})});
 }
+// 折りたたみの中へのリンクで開く
+var openTo=function(){var d=document.getElementById(location.hash.slice(1));if(d&&d.tagName==='DETAILS'){d.open=true;d.scrollIntoView()}};
+openTo();addEventListener('hashchange',openTo);
 // 補助情報の絞り込み
 var q=document.getElementById('q');
 if(q){
@@ -37,9 +40,9 @@ if(q){
   q.addEventListener('input',function(){
     var w=norm(q.value).split(/\s+/).filter(Boolean),n=0;
     document.querySelectorAll('.group').forEach(function(g){
-      var any=false,head=norm(g.querySelector('h2').textContent);
+      var any=false,head=norm(g.querySelector('h2,summary').textContent);
       g.querySelectorAll('.res li').forEach(function(li){var s=head+norm(li.textContent),ok=w.every(function(x){return s.indexOf(x)>=0});li.hidden=!ok;if(ok){any=true;n++}});
-      g.hidden=!any});
+      g.hidden=!any;if(g.tagName==='DETAILS')g.open=!!w.length&&any});
     document.getElementById('hit').textContent=w.length?(n?n+'件':'見つかりません。言葉を短くするか、授業運営の質問チャットで聞いてください。'):'';
   });
 }

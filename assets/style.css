@@ -1,6 +1,6 @@
 :root{--text:#222;--sub:#5c6066;--line:#d9dce0;--soft:#f4f5f7;--accent:#6b1a0b;--link:#174a8b;--mark:#fff4d6;color-scheme:light}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-padding-top:64px}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:116px}
 body{margin:0;background:#fff;color:var(--text);font:16px/1.75 "Hiragino Sans","Noto Sans JP","Yu Gothic Medium","Yu Gothic",Meiryo,sans-serif;overflow-wrap:break-word;line-break:strict}
 a{color:var(--link);text-underline-offset:.18em}
 a:hover{text-decoration-thickness:2px}
@@ -72,6 +72,9 @@ dl.desk dd p{margin:0}
 .res{list-style:none;padding:0;margin:0 0 8px;columns:2;column-gap:40px}
 .res li{break-inside:avoid;margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
 .res.books{columns:1}
+.book{border-bottom:1px solid var(--line)}
+.book summary{padding:12px 0;font-weight:700;cursor:pointer}
+.book summary small{font-weight:400;color:var(--sub);font-size:.88rem;margin-left:1em}
 .toc.flow{position:static}
 .files{border-collapse:collapse;width:100%;max-width:44em}
 .files th{text-align:left;font-size:.85rem;color:var(--sub);font-weight:400;border-bottom:2px solid var(--text);padding:8px}
@@ -94,7 +97,7 @@ footer img{vertical-align:middle;margin-right:8px}
  .tabs button{flex:1;padding:10px 6px;margin:0}
  .lec thead{position:absolute;left:-9999px}
  .lec,.lec tbody{display:block}
- .lec tr{display:grid;grid-template-columns:auto 1fr;gap:0 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .lec tr{display:grid;grid-template-columns:auto auto 1fr;gap:0 12px;padding:12px 0;border-bottom:1px solid var(--line)}
  .lec td{display:block;border:0;padding:2px 4px}
  .lec .t{grid-column:1/-1;order:3;font-weight:700;min-width:0}
  .lec .d{order:2}.lec .n{order:1}
@@ -102,6 +105,8 @@ footer img{vertical-align:middle;margin-right:8px}
  .lec .v a,.lec .p a,.lec .l a{display:inline-block;padding:7px 0;margin-right:1.1em}
  .lec td:empty{display:none}
  .lec td[data-h]::before{content:attr(data-h);color:var(--sub);font-size:.85rem;margin-right:.8em}
+ .lec td.d[data-h]::before{margin-right:.4em}
+ .book summary small{display:block;margin:0 0 0 1.2em}
  .lec tr.now{background:var(--mark)}
 }
 @media print{.site,.toc,.tabs,.find{display:none}[role=tabpanel][hidden]{display:block!important}}

@@ -1,7 +1,7 @@
 """授業サイトの生成。 python build.py で _site/ に出力する。
 本文は pages/、見た目は assets/ を直す。授業一覧の表は公開中のスプレッドシートから毎回読み取る。
 表の中の Zoom や Box のリンクを履歴に残さないため、_site/ はリポジトリに入れない。"""
-import concurrent.futures as cf, html, re, shutil, sys, urllib.parse as up, urllib.request as ur
+import concurrent.futures as cf, datetime, html, re, shutil, sys, urllib.parse as up, urllib.request as ur
 from pathlib import Path
 import site; sys.path.append(site.getusersitepackages())
 from lxml import html as LH
@@ -14,6 +14,8 @@ PAGES = {'index': 'home', 'pubecon': 'pubecon', 'pubecon-supple': 'pubecon/pe-su
          'pubecon-reading': 'pubecon/PE-RList', 'pubfin': 'pubfin', 'pubfin-supple': 'pubfin/pb-supple',
          'pubfin-reading': 'pubfin/PF-RList', 'archive': '過去教材', 'emtrcs-u': '過去教材/emtrcs-u',
          'emtrcs-g': '過去教材/emtrcs-g', 'macro-u': '過去教材/macro-u', 'macro-g': '過去教材/macro-g'}
+# ほかのページにまとめたページ。古いアドレスで開いた人を移す
+MOVED = {'pubecon-reading': 'pubecon-supple.html#reading', 'pubfin-reading': 'pubfin-supple.html#reading'}
 NOINDEX = True   # 新年度の切り替えまでは検索結果に出さない。切り替え時に False にする
 NAV = [('index', 'ホーム'), ('pubecon', '公共経済学'), ('pubfin', '財政学')]
 # 何か所にも出てくるリンク
@@ -21,6 +23,7 @@ LINKS = {'chat': 'https://notebooklm.google.com/notebook/43036289-36c2-4215-bd42
          'contactform': 'https://docs.google.com/forms/d/e/1FAIpQLSdirEd8SGTVFuTKWXw6n0EUPRBa2rAl4_SLUKEdxOMsq685oA/viewform'}
 # 音声付きスライドがある講義：(授業一覧のシート, 解説動画の欄の文字) → スライドの場所
 SLIDES = {('1t7CoJAV2q0ABGjVa3KkySQCg1rjUeYWTBbYzGpirD40', '第０８講'): 'https://masumi-kawade-lab.github.io/lecture-pubecon/a08/'}
+TERMS = ('前', '後')   # 日程の列が2つある表の見出し（前期、後期）。シートの左の列が前期
 esc = lambda s: html.escape(s or '', quote=True)
 
 def fetch(url):
@@ -33,6 +36,7 @@ def fetch(url):
 
 def href(key):
     if key in LINKS: return LINKS[key]
+    if key in MOVED: return MOVED[key]
     if key not in PAGES: raise KeyError(f'知らないリンク名: {key}')
     return f'{key}.html' if (ROOT / 'pages' / f'{key}.html').exists() else SITES + up.quote(PAGES[key])
 
@@ -77,27 +81,28 @@ def sheet(doc):
         mark = f'<span class="st">{esc(st)}</span>' if st not in ('', '了') else ''
         iso, ds = [], []
         for i in days:
-            if not r[i] or not r[i][0]: continue
+            if not r[i] or not r[i][0]: ds.append(''); continue
             m = re.fullmatch(r'(\d\d)/(\d\d)/(\d\d)', r[i][0])
-            lab = head[i][0] if head[i].endswith('曜') else ''
             if m:
                 iso.append(f'20{m[1]}-{m[2]}-{m[3]}')
-                ds.append(f'<span title="20{m[1]}年">{lab} {int(m[2])}/{int(m[3])}</span>')
+                w = '月火水木金土日'[datetime.date(2000 + int(m[1]), int(m[2]), int(m[3])).weekday()]
+                ds.append(f'<span title="20{m[1]}年">{int(m[2])}/{int(m[3])}（{w}）</span>')
             else: ds.append(esc(r[i][0].strip('【】')))
         pdf = g('配布')
         sl = SLIDES.get((doc, (g('解説動画') or ('',))[0]))
         lv = []
-        for i, lab in zip(live, '火金' if len(live) > 1 else ['']):
+        for i, lab in zip(live, TERMS if len(live) > 1 else ['']):
             c = r[i]
-            if c and c[0]: lv.append(show(c) if c[1] else f'<span class="off">{lab} {esc(c[0])}</span>')
+            if c and c[0]: lv.append(show(c, lab or None) if c[1] else f'<span class="off">{lab} {esc(c[0])}</span>')
         ex = ''.join(show(g(h), h) for h in ('参考', '数理', '関連', '補助'))
+        dcell = lambda ds: ''.join(f'<td class="d" data-h="{t}">{x}</td>' if x else '<td class="d"></td>' for t, x in zip(TERMS, ds)) if len(days) > 1 else f'<td class="d">{"".join(ds)}</td>'
         out.append(f'<tr{" data-dates=" + chr(34) + ",".join(iso) + chr(34) if iso else ""}>'
-                   f'<td class="n">{n}{mark}</td><td class="t">{esc(g("内容")[0])}</td><td class="d">{"　".join(ds)}</td>'
-                   f'<td class="v l">{show(g("解説動画"))}{show(("スライド", sl)) if sl else ""}{show(pdf, "PDF")}</td>'
+                   f'<td class="n">{n}{mark}</td><td class="t">{esc(g("内容")[0])}</td>{dcell(ds)}'
+                   f'<td class="v l">{show(g("解説動画"))}{show(("HTML", sl)) if sl else ""}{show(pdf, "PDF")}</td>'
                    + (f'<td class="p l" data-h="配信">{"".join(lv)}</td>' if lv else '<td class="p l"></td>' if live else '')
                    + (f'<td class="l" data-h="補足">{ex}</td></tr>' if ex else '<td class="l"></td></tr>'))
-    return ('<table class="lec"><thead><tr><th>回</th><th>内容</th><th>日程</th><th>解説動画・配布</th>' + ('<th>配信</th>' if live else '') + '<th>補足</th></tr></thead>\n<tbody>'
-            + '\n'.join(out) + f'</tbody></table>\n<p class="note"><a href="https://docs.google.com/spreadsheets/d/{doc}/">元のスプレッドシートを開く</a></p>')
+    return ('<table class="lec"><thead><tr><th>回</th><th>内容</th>' + (''.join(f'<th>{t}</th>' for t in TERMS) if len(days) > 1 else '<th>日程</th>') + '<th>解説動画・配布</th>' + ('<th>配信</th>' if live else '') + '<th>補足</th></tr></thead>\n<tbody>'
+            + '\n'.join(out) + '</tbody></table>')
 
 def folder(fid):
     """公開中の Drive フォルダを、ファイル一覧の表にする。"""
@@ -144,6 +149,9 @@ def main():
 <footer><div class="wrap"><a href="https://creativecommons.org/licenses/by-nc/4.0/deed.ja"><img src="assets/cc-by-nc.png" alt="クリエイティブ・コモンズ・ライセンス" width="88" height="31"></a>この作品は<a href="http://creativecommons.org/licenses/by-nc/4.0/deed.ja">クリエイティブ・コモンズ 表示 - 非営利 4.0 国際 ライセンス</a>の下に提供されています。</div></footer>
 <script src="assets/site.js"></script></body></html>'''
         (OUT / f'{key}.html').write_text(re.sub(r'<a href="([^"]*)">', externals, page), 'utf-8')
+    for k, to in MOVED.items():
+        (OUT / f'{k}.html').write_text(f'<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>移動しました</title><meta http-equiv="refresh" content="1;url={to}">'
+            f'<script>location.replace("{to.split("#")[0]}"+(location.hash||"#reading"))</script></head><body><p><a href="{to}">参考文献目録は、講義補助情報と同じページに移りました。</a></p></body></html>', 'utf-8')
     print(len(src), 'ページを', OUT, 'に出力')
 
 if __name__ == '__main__': main()
