@@ -15,7 +15,7 @@ PAGES = {'index': 'home', 'pubecon': 'pubecon', 'pubecon-supple': 'pubecon/pe-su
          'pubfin-reading': 'pubfin/PF-RList', 'archive': '過去教材', 'emtrcs-u': '過去教材/emtrcs-u',
          'emtrcs-g': '過去教材/emtrcs-g', 'macro-u': '過去教材/macro-u', 'macro-g': '過去教材/macro-g'}
 # ほかのページにまとめたページ。古いアドレスで開いた人を移す
-MOVED = {'pubecon-reading': 'pubecon-supple.html#reading', 'pubfin-reading': 'pubfin-supple.html#reading'}
+MOVED = {f'{k}-{s}': f'{k}.html#{s}' for k in ('pubecon', 'pubfin') for s in ('supple', 'reading')}
 NOINDEX = True   # 新年度の切り替えまでは検索結果に出さない。切り替え時に False にする
 NAV = [('index', 'ホーム'), ('pubecon', '公共経済学'), ('pubfin', '財政学')]
 # 何か所にも出てくるリンク
@@ -163,7 +163,7 @@ def main():
         (OUT / f'{key}.html').write_text(re.sub(r'<a href="([^"]*)">', externals, page), 'utf-8')
     for k, to in MOVED.items():
         (OUT / f'{k}.html').write_text(f'<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>移動しました</title><meta http-equiv="refresh" content="1;url={to}">'
-            f'<script>location.replace("{to.split("#")[0]}"+(location.hash||"#reading"))</script></head><body><p><a href="{to}">参考文献目録は、講義補助情報と同じページに移りました。</a></p></body></html>', 'utf-8')
+            f'<script>location.replace("{to.split("#")[0]}"+(location.hash.replace("#ask","#contact")||"#{to.split("#")[1]}"))</script></head><body><p><a href="{to}">このページの内容は、授業ページの中に移りました。</a></p></body></html>', 'utf-8')
     print(len(src), 'ページを', OUT, 'に出力')
 
 if __name__ == '__main__': main()

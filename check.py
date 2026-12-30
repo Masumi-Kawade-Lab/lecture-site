@@ -5,9 +5,9 @@ from pathlib import Path
 import site; sys.path.append(site.getusersitepackages())
 from lxml import html as LH
 ROOT = Path(__file__).parent
-MAP = {'01_ホーム': 'index', '02_公共経済学': 'pubecon', '03_公共経済学_講義補助情報': 'pubecon-supple',
-       '04_公共経済学_参考文献目録': 'pubecon-supple', '05_財政学': 'pubfin', '06_財政学_講義補助情報': 'pubfin-supple',
-       '07_財政学_参考文献目録': 'pubfin-supple', '08_過去教材': 'archive', '09_過去教材_学部計量経済学': 'emtrcs-u',
+MAP = {'01_ホーム': 'index', '02_公共経済学': 'pubecon', '03_公共経済学_講義補助情報': 'pubecon',
+       '04_公共経済学_参考文献目録': 'pubecon', '05_財政学': 'pubfin', '06_財政学_講義補助情報': 'pubfin',
+       '07_財政学_参考文献目録': 'pubfin', '08_過去教材': 'archive', '09_過去教材_学部計量経済学': 'emtrcs-u',
        '10_過去教材_大学院計量経済分析': 'emtrcs-g', '11_過去教材_学部マクロ経済学Ⅰ': 'macro-u', '12_過去教材_大学院マクロ経済分析': 'macro-g'}
 SITES = 'https://sites.google.com/view/kawadem-lec-slides/'
 sys.path.insert(0, str(ROOT)); from build import PAGES
@@ -17,7 +17,7 @@ def link(u):
     if u.startswith(SITES): u = {up.unquote(SITES + v): k for k, v in PAGES.items()}.get(u.rstrip('/'), u)
     u = re.sub(r'\.html(#.*)?$', '', u)
     u = re.sub(r'[?&](_gl|usp|feature|si)=[^&]*', '', u)
-    u = {'pubecon-reading': 'pubecon-supple', 'pubfin-reading': 'pubfin-supple'}.get(u, u)
+    u = {'pubecon-reading': 'pubecon', 'pubfin-reading': 'pubfin'}.get(u, u)
     return re.sub(r'^https?://(www\.)?', '', u).rstrip('/')
 def main(old):
     new = {}

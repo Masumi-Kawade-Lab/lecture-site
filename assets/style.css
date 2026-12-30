@@ -75,6 +75,8 @@ dl.desk dd p{margin:0}
 .book{border-bottom:1px solid var(--line)}
 .book summary{padding:12px 0;font-weight:700;cursor:pointer}
 .book summary small{font-weight:400;color:var(--sub);font-size:.88rem;margin-left:1em}
+.jump a{display:inline-block;padding:4px 0;margin-right:1.4em}
+.group h4{font-size:1rem;margin:18px 0 2px}
 .toc.flow{position:static}
 .files{border-collapse:collapse;width:100%;max-width:44em}
 .files th{text-align:left;font-size:.85rem;color:var(--sub);font-weight:400;border-bottom:2px solid var(--text);padding:8px}
