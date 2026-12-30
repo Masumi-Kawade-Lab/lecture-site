@@ -18,7 +18,9 @@ a:hover{text-decoration-thickness:2px}
 h1{font-size:2rem;line-height:1.35;margin:32px 0 8px;color:var(--accent)}
 h2{font-size:1.4rem;line-height:1.45;margin:56px 0 12px;padding-top:12px;border-top:2px solid var(--text)}
 h3{font-size:1.1rem;line-height:1.5;margin:28px 0 6px}
-p{margin:0 0 12px;max-width:44em}
+p{margin:0 0 12px}
+/* 語の途中で折り返さず、文節で折り返す（対応していないブラウザーでは通常の折り返し） */
+p,li,dd,dt,h1,h2,h3,h4,summary{word-break:auto-phrase;text-wrap:pretty}
 .lead{font-size:1.1rem;margin-bottom:20px}
 .note{color:var(--sub);font-size:.93rem}
 ul,ol{margin:0 0 16px;padding-left:1.4em}
@@ -82,7 +84,7 @@ dl.desk dd p{margin:0}
 .group h4{font-size:1rem;margin:12px 0 2px}
 .book[open]{padding-bottom:16px}
 .toc.flow{position:static}
-.files{border-collapse:collapse;width:100%;max-width:44em}
+.files{border-collapse:collapse;width:100%}
 .files th{text-align:left;font-size:.85rem;color:var(--sub);font-weight:400;border-bottom:2px solid var(--text);padding:8px}
 .files td{padding:8px;border-bottom:1px solid var(--line)}
 .files td+td{white-space:nowrap;color:var(--sub)}
