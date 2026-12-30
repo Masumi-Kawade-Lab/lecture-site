@@ -79,8 +79,8 @@ dl.desk dd p{margin:0}
 .book{border-bottom:1px solid var(--line)}
 .book summary{padding:12px 0;font-weight:700;cursor:pointer}
 .book summary small{font-weight:400;color:var(--sub);font-size:.88rem;margin-left:1em}
-.jump a{display:inline-block;padding:4px 0;margin-right:1.4em}
-.group h4{font-size:1rem;margin:18px 0 2px}
+.group h4{font-size:1rem;margin:12px 0 2px}
+.book[open]{padding-bottom:16px}
 .toc.flow{position:static}
 .files{border-collapse:collapse;width:100%;max-width:44em}
 .files th{text-align:left;font-size:.85rem;color:var(--sub);font-weight:400;border-bottom:2px solid var(--text);padding:8px}
@@ -90,7 +90,7 @@ dl.desk dd p{margin:0}
 .k{font-size:.78rem;color:var(--sub);margin-left:.4em;white-space:nowrap}
 [hidden]{display:none!important}
 #hit{margin:12px 0 0;font-weight:700}#hit:empty{display:none}
-.nohit,.searching .next,.searching .jump{display:none!important}
+.nohit,.searching .next{display:none!important}
 .searching [role=tabpanel][hidden]:not(.nohit){display:block!important}
 ::highlight(hit){background:#ffe08a;color:#1a1a1a}
 footer{margin-top:64px;padding:20px 0 32px;border-top:1px solid var(--line);color:var(--sub);font-size:.9rem}

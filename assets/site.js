@@ -46,7 +46,7 @@ if(q){
   secs.forEach(function(s){
     var h=s.querySelector('h2').textContent;
     all(s,'.lec tbody tr,li,dd,p').forEach(function(e){
-      if(e.closest('.bar,.jump,#hit')||e.parentNode.closest('li,tr,dd'))return;
+      if(e.closest('.bar,#hit')||e.parentNode.closest('li,tr,dd'))return;
       var g=e.closest('[role=tabpanel],.group'),k=g&&g.querySelector('h3,summary'),dt=e.tagName==='DD'?e.previousElementSibling:null;
       units.push({e:e,s:s,name:h,dt:dt,text:key([h,k?k.textContent:'',dt?dt.textContent:'',e.textContent].join(' '))})})});
   var boxes=all(main,'section section,details,ul,ol,dl,table').reverse(),heads=all(main,'section h3,section h4').reverse();
