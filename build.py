@@ -1,7 +1,7 @@
 """授業サイトの生成。 python build.py で _site/ に出力する。
 本文は pages/、見た目は assets/ を直す。授業一覧の表は公開中のスプレッドシートから毎回読み取る。
 表の中の Zoom や Box のリンクを履歴に残さないため、_site/ はリポジトリに入れない。"""
-import concurrent.futures as cf, datetime, html, re, shutil, sys, urllib.parse as up, urllib.request as ur
+import concurrent.futures as cf, html, re, shutil, sys, urllib.parse as up, urllib.request as ur
 from pathlib import Path
 import site; sys.path.append(site.getusersitepackages())
 from lxml import html as LH
@@ -23,7 +23,8 @@ LINKS = {'chat': 'https://notebooklm.google.com/notebook/43036289-36c2-4215-bd42
          'contactform': 'https://docs.google.com/forms/d/e/1FAIpQLSdirEd8SGTVFuTKWXw6n0EUPRBa2rAl4_SLUKEdxOMsq685oA/viewform'}
 # 音声付きスライドがある講義：(授業一覧のシート, 解説動画の欄の文字) → スライドの場所
 SLIDES = {('1t7CoJAV2q0ABGjVa3KkySQCg1rjUeYWTBbYzGpirD40', '第０８講'): 'https://masumi-kawade-lab.github.io/lecture-pubecon/a08/'}
-TERMS = ('前', '後')   # 日程の列が2つある表の見出し（前期、後期）。シートの左の列が前期
+# 公共経済学の日程と配信の並び：シート → (前期の曜日, 後期の曜日)。シートの「火曜」「金曜」の列をこの順に置く
+TERMS = {'1t7CoJAV2q0ABGjVa3KkySQCg1rjUeYWTBbYzGpirD40': '火金', '1qtgRROSCUJZx34HPnbhDt51PARnPeVE4TiRuKFhtqLg': '金火'}
 # 2つの大学で同じ授業をする科目：シート → 日程の見出し。シートに2つ目の「日程」の列ができるまでは「未定」と出す
 UNIV = ('専大', '○大')
 SHARED = {'1513i_or4CqQUxw20_lEoY67zVVXoaGCVoVJgYOvhR6Y': UNIV, '1KuK2F009bbcQZezwK26zKbNcYHZ2-l8OCcAz-QMJvz0': UNIV}
@@ -66,9 +67,14 @@ def sheet(doc):
     head = [re.sub(r'\s', '', c[0]) if c else '配信続き' for c in rows[0]]
     if head[0] != '回数' or '内容' not in head: raise ValueError(f'表の見出しが変わった: {head}')
     days = [i for i, h in enumerate(head) if h.endswith('曜') or h.startswith('日')]
-    names = SHARED.get(doc, TERMS)
-    two = len(days) > 1 or doc in SHARED
+    names = SHARED.get(doc)
     live = [i for i, h in enumerate(head) if h.startswith('配信')]
+    if doc in TERMS:
+        week = [head[i][0] for i in days]        # 配信の列も、日程の列と同じ曜日の順に並んでいる
+        if sorted(week) != sorted(TERMS[doc]) or len(live) != 2: raise ValueError(f'日程か配信の列が変わった: {head}')
+        days, live = ([cols[week.index(w)] for w in TERMS[doc]] for cols in (days, live))
+        names = tuple(f'{t}({w})' for t, w in zip('前後', TERMS[doc]))
+    if len(days) > 1 and not names: raise ValueError(f'日程の列が増えた: {head}')
     known = {'回数', '準備', '解説動画', '配布', '内容', '参考', '数理', '関連', '補助', '配信続き', '配信'} | {head[i] for i in days}
     if set(head) - known: raise ValueError(f'知らない列がある: {set(head) - known}')
     def show(c, label=None):
@@ -89,25 +95,25 @@ def sheet(doc):
             if not r[i] or not r[i][0]: ds.append(''); continue
             m = re.fullmatch(r'(\d\d)/(\d\d)/(\d\d)', r[i][0])
             if m:
-                iso.append(f'20{m[1]}-{m[2]}-{m[3]}' + (f' {names[j]}' if doc in SHARED else ''))
-                w = '月火水木金土日'[datetime.date(2000 + int(m[1]), int(m[2]), int(m[3])).weekday()]
-                ds.append(f'<span title="20{m[1]}年">{int(m[2])}/{int(m[3])}（{w}）</span>')
+                iso.append(f'20{m[1]}-{m[2]}-{m[3]}' + (f' {names[j]}' if names else ''))
+                ds.append(f'<span title="20{m[1]}年">{int(m[2])}/{int(m[3])}</span>')
             else: ds.append(esc(r[i][0].strip('【】')))
+        if not iso: ds.sort(key=lambda x: not x)      # 「前講合併」だけの行は左の列に出す
         if doc in SHARED and len(days) == 1: ds.append('<span class="off">未定</span>' if iso else ds[0])
         pdf = g('配布')
         sl = SLIDES.get((doc, (g('解説動画') or ('',))[0]))
         lv = []
-        for i, lab in zip(live, TERMS if len(live) > 1 else ['']):
+        for i, lab in zip(live, '前後' if len(live) > 1 else ['']):
             c = r[i]
             if c and c[0]: lv.append(show(c, lab or None) if c[1] else f'<span class="off">{lab} {esc(c[0])}</span>')
         ex = ''.join(show(g(h), h) for h in ('参考', '数理', '関連', '補助'))
-        dcell = lambda ds: ''.join(f'<td class="d" data-h="{t}">{x}</td>' if x else '<td class="d"></td>' for t, x in zip(names, ds)) if two else f'<td class="d">{"".join(ds)}</td>'
+        dcell = lambda ds: ''.join(f'<td class="d" data-h="{t}">{x}</td>' if x else '<td class="d"></td>' for t, x in zip(names, ds)) if names else f'<td class="d">{"".join(ds)}</td>'
         out.append(f'<tr{" data-dates=" + chr(34) + ",".join(iso) + chr(34) if iso else ""}>'
                    f'<td class="n">{n}{mark}</td><td class="t">{esc(g("内容")[0])}</td>{dcell(ds)}'
                    f'<td class="v l">{show(g("解説動画"))}{show(("HTML", sl)) if sl else ""}{show(pdf, "PDF")}</td>'
                    + (f'<td class="p l" data-h="配信">{"".join(lv)}</td>' if lv else '<td class="p l"></td>' if live else '')
                    + (f'<td class="l" data-h="補足">{ex}</td></tr>' if ex else '<td class="l"></td></tr>'))
-    return ('<table class="lec"><thead><tr><th>回</th><th>内容</th>' + (''.join(f'<th>{t}</th>' for t in names) if two else '<th>日程</th>') + '<th>解説動画・配布</th>' + ('<th>配信</th>' if live else '') + '<th>補足</th></tr></thead>\n<tbody>'
+    return ('<table class="lec"><thead><tr><th>回</th><th>内容</th>' + (''.join(f'<th>{t}</th>' for t in names) if names else '<th>日程</th>') + '<th>解説動画・配布</th>' + ('<th>配信</th>' if live else '') + '<th>補足</th></tr></thead>\n<tbody>'
             + '\n'.join(out) + '</tbody></table>')
 
 def folder(fid):
