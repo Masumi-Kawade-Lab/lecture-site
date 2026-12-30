@@ -24,6 +24,9 @@ LINKS = {'chat': 'https://notebooklm.google.com/notebook/43036289-36c2-4215-bd42
 # 音声付きスライドがある講義：(授業一覧のシート, 解説動画の欄の文字) → スライドの場所
 SLIDES = {('1t7CoJAV2q0ABGjVa3KkySQCg1rjUeYWTBbYzGpirD40', '第０８講'): 'https://masumi-kawade-lab.github.io/lecture-pubecon/a08/'}
 TERMS = ('前', '後')   # 日程の列が2つある表の見出し（前期、後期）。シートの左の列が前期
+# 2つの大学で同じ授業をする科目：シート → 日程の見出し。シートに2つ目の「日程」の列ができるまでは「未定」と出す
+UNIV = ('専大', '○大')
+SHARED = {'1513i_or4CqQUxw20_lEoY67zVVXoaGCVoVJgYOvhR6Y': UNIV, '1KuK2F009bbcQZezwK26zKbNcYHZ2-l8OCcAz-QMJvz0': UNIV}
 esc = lambda s: html.escape(s or '', quote=True)
 
 def fetch(url):
@@ -63,6 +66,8 @@ def sheet(doc):
     head = [re.sub(r'\s', '', c[0]) if c else '配信続き' for c in rows[0]]
     if head[0] != '回数' or '内容' not in head: raise ValueError(f'表の見出しが変わった: {head}')
     days = [i for i, h in enumerate(head) if h.endswith('曜') or h.startswith('日')]
+    names = SHARED.get(doc, TERMS)
+    two = len(days) > 1 or doc in SHARED
     live = [i for i, h in enumerate(head) if h.startswith('配信')]
     known = {'回数', '準備', '解説動画', '配布', '内容', '参考', '数理', '関連', '補助', '配信続き', '配信'} | {head[i] for i in days}
     if set(head) - known: raise ValueError(f'知らない列がある: {set(head) - known}')
@@ -80,14 +85,15 @@ def sheet(doc):
         n = f'第{num}回' if num else '続き'
         mark = f'<span class="st">{esc(st)}</span>' if st not in ('', '了') else ''
         iso, ds = [], []
-        for i in days:
+        for j, i in enumerate(days):
             if not r[i] or not r[i][0]: ds.append(''); continue
             m = re.fullmatch(r'(\d\d)/(\d\d)/(\d\d)', r[i][0])
             if m:
-                iso.append(f'20{m[1]}-{m[2]}-{m[3]}')
+                iso.append(f'20{m[1]}-{m[2]}-{m[3]}' + (f' {names[j]}' if doc in SHARED else ''))
                 w = '月火水木金土日'[datetime.date(2000 + int(m[1]), int(m[2]), int(m[3])).weekday()]
                 ds.append(f'<span title="20{m[1]}年">{int(m[2])}/{int(m[3])}（{w}）</span>')
             else: ds.append(esc(r[i][0].strip('【】')))
+        if doc in SHARED and len(days) == 1: ds.append('<span class="off">未定</span>' if iso else ds[0])
         pdf = g('配布')
         sl = SLIDES.get((doc, (g('解説動画') or ('',))[0]))
         lv = []
@@ -95,13 +101,13 @@ def sheet(doc):
             c = r[i]
             if c and c[0]: lv.append(show(c, lab or None) if c[1] else f'<span class="off">{lab} {esc(c[0])}</span>')
         ex = ''.join(show(g(h), h) for h in ('参考', '数理', '関連', '補助'))
-        dcell = lambda ds: ''.join(f'<td class="d" data-h="{t}">{x}</td>' if x else '<td class="d"></td>' for t, x in zip(TERMS, ds)) if len(days) > 1 else f'<td class="d">{"".join(ds)}</td>'
+        dcell = lambda ds: ''.join(f'<td class="d" data-h="{t}">{x}</td>' if x else '<td class="d"></td>' for t, x in zip(names, ds)) if two else f'<td class="d">{"".join(ds)}</td>'
         out.append(f'<tr{" data-dates=" + chr(34) + ",".join(iso) + chr(34) if iso else ""}>'
                    f'<td class="n">{n}{mark}</td><td class="t">{esc(g("内容")[0])}</td>{dcell(ds)}'
                    f'<td class="v l">{show(g("解説動画"))}{show(("HTML", sl)) if sl else ""}{show(pdf, "PDF")}</td>'
                    + (f'<td class="p l" data-h="配信">{"".join(lv)}</td>' if lv else '<td class="p l"></td>' if live else '')
                    + (f'<td class="l" data-h="補足">{ex}</td></tr>' if ex else '<td class="l"></td></tr>'))
-    return ('<table class="lec"><thead><tr><th>回</th><th>内容</th>' + (''.join(f'<th>{t}</th>' for t in TERMS) if len(days) > 1 else '<th>日程</th>') + '<th>解説動画・配布</th>' + ('<th>配信</th>' if live else '') + '<th>補足</th></tr></thead>\n<tbody>'
+    return ('<table class="lec"><thead><tr><th>回</th><th>内容</th>' + (''.join(f'<th>{t}</th>' for t in names) if two else '<th>日程</th>') + '<th>解説動画・配布</th>' + ('<th>配信</th>' if live else '') + '<th>補足</th></tr></thead>\n<tbody>'
             + '\n'.join(out) + '</tbody></table>')
 
 def folder(fid):

@@ -6,15 +6,15 @@ if(window.top!==window.self&&/google/.test(up))H.classList.add('embedded');
 // 今日以降で最も近い回を示す
 var now=new Date();now=new Date(now.getFullYear(),now.getMonth(),now.getDate());
 var W='日月火水木金土',best=null;
-function day(s){var a=s.split('-');return new Date(+a[0],a[1]-1,+a[2])}
+function day(s){var a=s.split(' ')[0].split('-');return new Date(+a[0],a[1]-1,+a[2])}
 document.querySelectorAll('.lec').forEach(function(t){
   var hit=null;
   t.querySelectorAll('tr[data-dates]').forEach(function(r){
-    r.dataset.dates.split(',').forEach(function(s){var d=day(s);if(d>=now&&(!hit||d<hit.d))hit={d:d,r:r}})});
+    r.dataset.dates.split(',').forEach(function(s){var d=day(s);if(d>=now&&(!hit||d<hit.d))hit={d:d,r:r,u:s.split(' ')[1]}})});
   if(!hit)return;
   hit.r.classList.add('now');
   var box=t.closest('section').querySelector('.next');
-  if(box){box.textContent='次回：'+(hit.d.getMonth()+1)+'月'+hit.d.getDate()+'日（'+W[hit.d.getDay()]+'）　'+hit.r.querySelector('.n').firstChild.textContent+'　'+hit.r.querySelector('.t').textContent;box.classList.add('on')}
+  if(box){box.textContent='次回'+(hit.u?'（'+hit.u+'）':'')+'：'+(hit.d.getMonth()+1)+'月'+hit.d.getDate()+'日（'+W[hit.d.getDay()]+'）　'+hit.r.querySelector('.n').firstChild.textContent+'　'+hit.r.querySelector('.t').textContent;box.classList.add('on')}
   if(!best||hit.d<best.d)best={d:hit.d,p:t.closest('[role=tabpanel]')};
 });
 // A・B の切り替え
