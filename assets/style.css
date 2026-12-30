@@ -48,7 +48,9 @@ dl.desk dd p{margin:0}
 .news b.tag{font-size:.85rem;line-height:1.5;align-self:start;margin-top:3px;text-align:center;border:1px solid var(--line);color:var(--sub);font-weight:400}
 .news b.imp{background:#b3160b;border-color:#b3160b;color:#fff;font-weight:700}
 .news p{margin:0}
-.js .tabs{display:flex;gap:0;margin:16px 0 0;border-bottom:2px solid var(--accent)}
+.bar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin:16px 0 0}
+.js .bar{border-bottom:2px solid var(--accent)}
+.js .tabs{display:flex;gap:0}
 .tabs{display:none}
 .tabs button{font:inherit;font-weight:700;padding:10px 22px;border:1px solid var(--line);border-bottom:0;background:var(--soft);color:var(--text);cursor:pointer;margin-right:4px}
 .tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -66,9 +68,9 @@ dl.desk dd p{margin:0}
 .lec tr.now td{background:var(--mark)}
 .lec .off{color:var(--sub)}
 .st{display:inline-block;font-size:.8rem;padding:0 6px;border:1px solid currentColor;color:#a01206;margin-left:6px;font-weight:700}
-.find{margin:20px 0 4px}
-.find label{font-weight:700;display:block}
-.find input{font:inherit;width:100%;max-width:26em;padding:9px 12px;border:1.5px solid #7b8087;border-radius:4px}
+.find{flex:1 1 20em;max-width:30em;display:flex;align-items:center;gap:10px;padding-bottom:6px}
+.find label{font-weight:700;font-size:.9rem;white-space:nowrap}
+.find input{font:inherit;flex:1;min-width:0;padding:7px 12px;border:1.5px solid #7b8087;border-radius:4px}
 .res{list-style:none;padding:0;margin:0 0 8px;columns:2;column-gap:40px}
 .res li{break-inside:avoid;margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
 .res.books{columns:1}
@@ -85,6 +87,10 @@ dl.desk dd p{margin:0}
 .res small{display:block;color:var(--sub);font-size:.88rem;line-height:1.5}
 .k{font-size:.78rem;color:var(--sub);margin-left:.4em;white-space:nowrap}
 [hidden]{display:none!important}
+#hit{margin:12px 0 0;font-weight:700}#hit:empty{display:none}
+.nohit,.searching .next,.searching .jump{display:none!important}
+.searching [role=tabpanel][hidden]:not(.nohit){display:block!important}
+::highlight(hit){background:#ffe08a;color:#1a1a1a}
 footer{margin-top:64px;padding:20px 0 32px;border-top:1px solid var(--line);color:var(--sub);font-size:.9rem}
 footer img{vertical-align:middle;margin-right:8px}
 @media(max-width:860px){
@@ -96,6 +102,7 @@ footer img{vertical-align:middle;margin-right:8px}
  .res{columns:1}
  .news li{grid-template-columns:1fr;gap:4px}.news b.tag{justify-self:start;padding:0 10px;margin:0}
  .do{grid-template-columns:1fr;gap:0;padding:12px 16px}.do dd{margin-bottom:8px}
+ .bar{flex-direction:column-reverse;align-items:stretch;gap:12px}.find{flex:none;max-width:none;flex-wrap:wrap;gap:4px;padding:0}.find input{flex:1 1 100%}
  .tabs button{flex:1;padding:10px 6px;margin:0}
  .lec thead{position:absolute;left:-9999px}
  .lec,.lec tbody{display:block}

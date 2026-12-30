@@ -32,18 +32,55 @@ if(tabs.length){
 // 折りたたみの中へのリンクで開く
 var openTo=function(){var d=document.getElementById(location.hash.slice(1));if(d&&d.tagName==='DETAILS'){d.open=true;d.scrollIntoView()}};
 openTo();addEventListener('hashchange',openTo);
-// 補助情報の絞り込み
+// ページ全体の検索：当たった行や項目だけを残し、折りたたみは開いて示す
 var q=document.getElementById('q');
 if(q){
   q.closest('.find').hidden=false;
+  var main=document.getElementById('main'),hit=document.getElementById('hit'),was=null;
   var norm=function(s){return s.normalize('NFKC').toLowerCase()};
-  q.addEventListener('input',function(){
-    var w=norm(q.value).split(/\s+/).filter(Boolean),n=0;
-    document.querySelectorAll('.group').forEach(function(g){
-      var any=false,head=norm(g.querySelector('h3,summary').textContent);
-      g.querySelectorAll('.res li').forEach(function(li){var s=head+norm(li.textContent),ok=w.every(function(x){return s.indexOf(x)>=0});li.hidden=!ok;if(ok){any=true;n++}});
-      g.hidden=!any;if(g.tagName==='DETAILS')g.open=!!w.length&&any});
-    document.getElementById('hit').textContent=w.length?(n?n+'件':'見つかりません。言葉を短くするか、授業運営の質問チャットで聞いてください。'):'';
-  });
+  var key=function(s){return norm(s).replace(/第0+(?=\d)/g,'第')};      // 「第8講」で「第０８講」も当たる
+  var all=function(e,s){return [].slice.call(e.querySelectorAll(s))};
+  var off=function(e,x){e.classList.toggle('nohit',x)};
+  var secs=all(main,'section').filter(function(s){return s.parentNode.closest('section')===null});
+  var units=[];
+  secs.forEach(function(s){
+    var h=s.querySelector('h2').textContent;
+    all(s,'.lec tbody tr,li,dd,p').forEach(function(e){
+      if(e.closest('.bar,.jump,#hit')||e.parentNode.closest('li,tr,dd'))return;
+      var g=e.closest('[role=tabpanel],.group'),k=g&&g.querySelector('h3,summary'),dt=e.tagName==='DD'?e.previousElementSibling:null;
+      units.push({e:e,s:s,name:h,dt:dt,text:key([h,k?k.textContent:'',dt?dt.textContent:'',e.textContent].join(' '))})})});
+  var boxes=all(main,'section section,details,ul,ol,dl,table').reverse(),heads=all(main,'section h3,section h4').reverse();
+  // 当たった文字に色を付ける（対応しているブラウザーだけ）
+  var paint=function(w){
+    if(!window.CSS||!CSS.highlights||!window.Highlight)return;
+    CSS.highlights.delete('hit');if(!w.length)return;
+    var rs=[];
+    units.forEach(function(u){if(u.e.classList.contains('nohit'))return;
+      var it=document.createTreeWalker(u.e,NodeFilter.SHOW_TEXT),n;
+      while(n=it.nextNode()){var s='',at=[],d=n.data;
+        for(var i=0;i<d.length;i++){var c=norm(d[i]);for(var j=0;j<c.length;j++)at.push(i);s+=c}
+        w.forEach(function(x){for(var p=s.indexOf(x);p>=0;p=s.indexOf(x,p+x.length)){var r=new Range();r.setStart(n,at[p]);r.setEnd(n,at[p+x.length-1]+1);rs.push(r)}})}});
+    var hl=new Highlight();rs.forEach(function(r){hl.add(r)});CSS.highlights.set('hit',hl)};
+  var search=function(){
+    var w=key(q.value).split(/\s+/).filter(Boolean),on=w.length>0,det=all(main,'details');
+    if(on&&!was)was=det.map(function(d){return d.open});
+    main.classList.toggle('searching',on);
+    if(!on){all(main,'.nohit').forEach(function(e){off(e,false)});if(was)det.forEach(function(d,i){d.open=was[i]});was=null;hit.textContent='';paint([]);return}
+    var n=0,by={};
+    units.forEach(function(u){var ok=w.every(function(x){return u.text.indexOf(x)>=0});off(u.e,!ok);if(u.dt)off(u.dt,!ok);if(ok){n++;by[u.name]=(by[u.name]||0)+1}});
+    var live=function(e){return units.some(function(u){return e.contains(u.e)&&!u.e.classList.contains('nohit')})};
+    boxes.forEach(function(b){var x=!live(b);off(b,x);if(b.tagName==='DETAILS')b.open=!x});
+    heads.forEach(function(h){var any=false;for(var e=h.nextElementSibling;e&&!(/^H[2-4]$/.test(e.tagName)&&e.tagName<=h.tagName);e=e.nextElementSibling)if(live(e))any=true;off(h,!any)});
+    secs.forEach(function(s,i){off(s,i>0&&!live(s))});
+    hit.textContent=n?n+'件（'+Object.keys(by).map(function(k){return k+' '+by[k]}).join('、')+'）':'「'+q.value.trim()+'」は見つかりません。言葉を短くするか、別の言葉で探してください。';
+    paint(q.value.split(/\s+/).map(norm).filter(Boolean))};
+  var clear=function(){if(q.value){q.value='';search()}};
+  q.addEventListener('input',function(e){if(!e.isComposing)search()});
+  q.addEventListener('compositionend',search);
+  q.addEventListener('keydown',function(e){if(e.key==='Escape'&&!e.isComposing)clear()});
+  tabs.forEach(function(b){b.addEventListener('click',clear)});
+  // 目次などページ内のリンクを押したら、検索を終えてその場所へ移る
+  document.addEventListener('click',function(e){var a=e.target.closest('a[href^="#"]');if(a)clear()},true);
+  if(q.value)search();
 }
 })();
