@@ -20,7 +20,7 @@ NAV = [('index', 'ホーム'), ('pubecon', '公共経済学'), ('pubfin', '財�
 LINKS = {'chat': 'https://notebooklm.google.com/notebook/43036289-36c2-4215-bd42-8313bdabc191',
          'contactform': 'https://docs.google.com/forms/d/e/1FAIpQLSdirEd8SGTVFuTKWXw6n0EUPRBa2rAl4_SLUKEdxOMsq685oA/viewform'}
 # 音声付きスライドがある講義：(授業一覧のシート, 解説動画の欄の文字) → スライドの場所
-SLIDES = {}   # 例: ('シートのID', '第０８講'): 'https://masumi-kawade-lab.github.io/lecture-pubecon/a08/'（スライドを公開してから足す）
+SLIDES = {('1t7CoJAV2q0ABGjVa3KkySQCg1rjUeYWTBbYzGpirD40', '第０８講'): 'https://masumi-kawade-lab.github.io/lecture-pubecon/a08/'}
 esc = lambda s: html.escape(s or '', quote=True)
 
 def fetch(url):
